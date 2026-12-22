@@ -524,7 +524,7 @@
             <canvas id="camCanvas" aria-hidden="true"></canvas>
             <span class="cam-live"><span class="rec"></span>Cámara activa</span>
             <span class="cam-quality" id="camQuality"><span class="qdot"></span><span id="camQualityText">Buscando jugadores…</span></span>
-            <div class="cam-empty" id="camEmpty"><span>Celular <b>horizontal y apoyado</b> o <b>computadora</b>, a 2–3 metros, buena luz de frente: <b>cuerpo completo, cabeza a pies</b>, cada quien en su color.<br>
+            <div class="cam-empty" id="camEmpty"><span>Celular <b>horizontal y apoyado</b> o <b>computadora</b>, a 1.5–2.5 metros, buena luz de frente: <b>que se vea el torso</b> (no hace falta cuerpo perfecto), cada quien en su color.<br>
               Luego toquen «Activar cámara».</span></div>
           </div>
         </div>
@@ -1318,7 +1318,7 @@
       .then(function(){
         var opts={
           modelType:poseDetection.movenet.modelType.MULTIPOSE_LIGHTNING,
-          multiPoseMaxDimension:320,
+          multiPoseMaxDimension:448,
           enableTracking:false
         };
         function create(){
@@ -1392,8 +1392,8 @@
     btn.disabled=true; btn.textContent="Cámara activa";
     setQualityBadge(0,"Buscando jugadores…");
     camStatus(settings.players===1
-      ? "¡Cámara lista! Modo 1 persona: párate al centro, cuerpo completo. Te sigo solo a ti e ignoro a quien pase detrás."
-      : "¡Cámara lista! Párense cada quien en su color, sin taparse, cuerpo completo: aprendo la posición de todos solo.","ok");
+      ? "¡Cámara lista! Ponte a 1.5–2.5 metros, luz de frente y que se vea tu torso: con eso ya entras, no hace falta cuerpo perfecto."
+      : "¡Cámara lista! Pónganse a 1.5–2.5 metros, cada quien en su color, luz de frente y torso visible: con eso ya entran.","ok");
     updateStartEnabled();
     poseLoop();
   }
@@ -1653,12 +1653,12 @@
         ctx.lineWidth=w;
         pairs.forEach(function(pr){
           var a=Q.kp[pr[0]], b=Q.kp[pr[1]];
-          if(!a||!b||a.score<.25||b.score<.25) return;
+          if(!a||!b||a.score<.10||b.score<.10) return;
           ctx.beginPath(); ctx.moveTo(X(a),Y(a)); ctx.lineTo(X(b),Y(b)); ctx.stroke();
         });
       });
       [0,5,6,7,8,9,10,11,12,13,14,15,16].forEach(function(k){
-        var p=Q.kp[k]; if(!p||p.score<.25) return;
+        var p=Q.kp[k]; if(!p||p.score<.10) return;
         ctx.fillStyle="#ffffff";
         ctx.beginPath(); ctx.arc(X(p),Y(p),k===0?5:4.2,0,Math.PI*2); ctx.fill();
         ctx.strokeStyle="rgba(10,10,30,.6)"; ctx.lineWidth=1.6; ctx.stroke();
@@ -1705,15 +1705,21 @@
     var cands=[];
     (poses||[]).forEach(function(p){
       if(!p || !p.keypoints || p.keypoints.length<17) return;
-      if(p.score!=null && p.score<.22) return;
+      if(p.score!=null && p.score<.08) return;
       var kp=p.keypoints.map(function(k){
         return {x:k.x/vw,y:k.y/vh,score:(k.score==null?.5:k.score)};
       });
       var torso=(kp[5].score+kp[6].score+kp[11].score+kp[12].score)/4;
+      var shoulders=(kp[5].score+kp[6].score)/2;
+      var hips=(kp[11].score+kp[12].score)/2;
       var centerX=(kp[5].x+kp[6].x+kp[11].x+kp[12].x)/4;
       var centerY=(kp[5].y+kp[6].y+kp[11].y+kp[12].y)/4;
-      var bodyH=((kp[15].y+kp[16].y)/2)-((kp[5].y+kp[6].y)/2);
-      if(torso<.26 || bodyH<.15) return;
+      /* No exigir cuerpo perfecto: basta ver bien el torso (hombros y
+         cadera). Si los pies salen del cuadro o se ven borrosos, la
+         altura se estima desde el torso y el jugador SÍ entra. */
+      var torsoH=((kp[11].y+kp[12].y)/2)-((kp[5].y+kp[6].y)/2);
+      var bodyH=Math.max(((kp[15].y+kp[16].y)/2)-((kp[5].y+kp[6].y)/2),torsoH*1.9);
+      if((torso<.10 && shoulders<.20) || bodyH<.05) return;
       cands.push({kp:kp,score:p.score||torso,centerX:centerX,
                   centerY:centerY,bodyH:bodyH});
     });
@@ -1781,7 +1787,7 @@
     updateBodyUI(now);
   }
   function markAbsent(P,now){
-    if(P.present && now-P.lastSeen>650){
+    if(P.present && now-P.lastSeen>1600){
       P.present=false; P.kp=null; P.rawEnergy=0; P.ducking=false;
       P.actionRaw=0; P.wristSpeed=[0,0];
       P.wrists=[]; P.catchPoints=[]; P.torsoScreen=null; P.handsUp=false;
@@ -1862,13 +1868,13 @@
     /* manos y cuerpo en coordenadas de pantalla (espejo, amplificadas
        a la zona cómoda del jugador): para atrapar y esquivar */
     refreshCatchPoints(P,lm,S,centerX,shoulderY,hipY);
-    P.handsUp=(S[9].y<shoulderY-.01 && lm[9].score>.22) ||
-              (S[10].y<shoulderY-.01 && lm[10].score>.22);
+    P.handsUp=(S[9].y<shoulderY+.04 && lm[9].score>.10) ||
+              (S[10].y<shoulderY+.04 && lm[10].score>.10);
     var q=.4*clamp(torsoScore,0,1)+.22*clamp(ankleScore,0,1)+
       .2*(1-clamp(Math.abs(bodyH-.6)/.45,0,1))+
       .18*(1-clamp(Math.abs(centerX-zoneCenterRaw(P.i))/(.5/settings.players+.12),0,1));
-    if(ankleY>.99||ankleScore<.2) q=Math.min(q,.55);
-    if(noseY<.005) q=Math.min(q,.55);
+    if(ankleY>.99||ankleScore<.2) q=Math.min(q,.72);
+    if(noseY<.005) q=Math.min(q,.72);
     P.quality=clamp(q,0,1);
 
     /* energía de movimiento: piernas y cadera mandan, brazos ayudan */
@@ -2069,21 +2075,21 @@
     if(!CAM.ready){ guide=""; key="off"; }
     else if(present.length===0){
       guide=n===1
-        ? "No te veo: párate frente a la cámara, cuerpo completo y con buena luz de frente (sin ventana detrás de ti)."
-        : "No veo a nadie: párense frente a la cámara, cada quien en su color, cuerpo completo y con buena luz de frente (sin ventana detrás).";
+        ? "Todavía no te veo: ponte a 1.5–2.5 metros de la cámara, con luz de frente (sin ventana detrás) y que se vea tu torso. Muévete un poco."
+        : "Todavía no veo a nadie: pónganse a 1.5–2.5 metros, cada quien en su color, luz de frente y que se vea su torso. Muévanse un poco.";
       key="lost";
     } else if(present.length<n){
       guide="Veo a "+present.length+" de "+n+" jugadores. Que cada quien se pare en su color, "+
-        "sin taparse unos a otros, cuerpo completo de la cabeza a los pies. Si falta espacio, aléjense un paso.";
+        "sin taparse unos a otros, a 1.5–2.5 metros y con luz de frente. No hace falta verse perfecto: con el torso visible ya entran.";
       key="partial"+present.length;
     } else if(present.some(function(P){ return P.ankleY>.99; })){
-      guide="Aléjense un paso o bajen un poco el celular: no veo los pies de todos, y los pies mandan el trote.";
+      guide="Ya los veo. Si pueden, aléjense un paso para que también se vean los pies; si no, igual pueden empezar a jugar.";
       key="feet";
     } else if(present.some(function(P){ return P.bodyH<.3; })){
-      guide="Acérquense un poco: se ven muy lejos y pierdo sus movimientos.";
+      guide="Ya los veo, pero lejos: acérquense un poco, a unos 2 metros, para que sus movimientos se lean mejor.";
       key="far";
     } else if(avgQ<.5){
-      guide="Los veo, pero borroso: busquen más luz de frente y que se vean de la cabeza a los pies.";
+      guide="Ya los veo. Con un poco más de luz de frente se lee mejor, pero ya pueden empezar a jugar.";
       key="light";
     } else if(CAM.tests.trot){
       guide=n===1
@@ -2187,7 +2193,7 @@
       return "Veo a "+CAM.presentCount+" de "+n+": que se acomoden en su color";
     if(settings.game!=="run"){
       var hands=presentCamPlayers().filter(function(P){
-        return P.handsUp || P.wrists.some(function(w){ return w.score>.22; });
+        return P.handsUp || P.wrists.some(function(w){ return w.score>.10; });
       }).length;
       if(settings.game==="box"){
         if(CAM.ducking) return "¡Agachado! Así esquivas el golpe";
@@ -5652,17 +5658,17 @@
     var trotSince=0, waitStart=Date.now(), hinted=false;
     var iv=setInterval(function(){
       if(mode!=="countdown"){ clearInterval(iv); return; }
-      var anyStrong=presentCamPlayers().some(function(P){ return P.energy>.55; });
+      var anyStrong=presentCamPlayers().some(function(P){ return P.energy>.30; });
       var handsReady=presentCamPlayers().some(function(P){
-        return P.handsUp || P.wrists.some(function(w){ return w.score>.22; });
+        return P.handsUp || P.wrists.some(function(w){ return w.score>.10; });
       });
       var readyGo=settings.game!=="run"
-        ? (CAM.present && (handsReady || CAM.energy>.12))
-        : (CAM.present && (CAM.energy>.3 || anyStrong));
+        ? (CAM.present && (handsReady || CAM.energy>.05))
+        : (CAM.present && (CAM.energy>.14 || anyStrong));
       if(readyGo){
         if(!trotSince) trotSince=Date.now();
       } else trotSince=0;
-      if(trotSince && Date.now()-trotSince>350){
+      if(trotSince && Date.now()-trotSince>200){
         clearInterval(iv); riser();
         num.classList.remove("wait");
         var seq=["3","2","1",settings.game==="fruit"?"¡A ATRAPAR!"
