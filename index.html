@@ -525,7 +525,7 @@
             <span class="cam-live"><span class="rec"></span>Cámara activa</span>
             <span class="cam-quality" id="camQuality"><span class="qdot"></span><span id="camQualityText">Buscando jugadores…</span></span>
             <div class="cam-empty" id="camEmpty"><span>Celular <b>horizontal y apoyado</b> o <b>computadora</b>, a 1.5–2.5 metros, buena luz de frente: <b>que se vea el torso</b> (no hace falta cuerpo perfecto), cada quien en su color.<br>
-              Luego toquen «Activar cámara».</span></div>
+              Luego toquen «Activar cámara». Ábranlo en <b>Chrome</b> (no dentro de WhatsApp).</span></div>
           </div>
         </div>
         <p class="cam-status" id="camStatus">Primero activen la cámara: sin cámara no hay juego,
@@ -550,12 +550,12 @@
               para intentarlo otra vez aquí.</li>
           </ol>
           <button type="button" class="cam-open" id="camOpenBtn">Ya di permiso: activar cámara</button>
-          <p class="cam-help-note" id="camOpenNote">El archivo descargado debe ir junto a su
-            carpeta «assets» (ahí van el detector de cuerpos y la pista 3D). Si solo tienen
-            el archivo suelto, pidan que se lo reenvíen completo.</p>
+          <p class="cam-help-note" id="camOpenNote">El juego completo va en este solo
+            archivo/enlace (detector y pista incluidos): no necesita carpeta extra.
+            Enlace directo: ethernaclinica-lang.github.io/videojuego-ejercicio-familiar/</p>
         </div>
         <ul class="test-list" id="testList" aria-label="Prueba de movimientos">
-          <li id="testCenter"><span class="tick">✓</span><span id="testCenterText">Todos en su color, cuerpo completo visible</span></li>
+          <li id="testCenter"><span class="tick">✓</span><span id="testCenterText">Todos en su color, torso visible a 1.5–2.5 m</span></li>
           <li id="testTrot"><span class="tick">✓</span><span id="testTrotText">Troten en su lugar: sus avatares avanzan</span></li>
           <li id="testJump"><span class="tick">✓</span><span id="testJumpText">Salten: sus avatares saltan la valla</span></li>
           <li id="testDuck"><span class="tick">✓</span><span id="testDuckText">Agáchense: sus avatares pasan bajo la barra</span></li>
@@ -1033,7 +1033,7 @@
     var tc=$("testCenterText");
     if(tc) tc.textContent=settings.players===1
       ? "Cuerpo completo visible frente a la cámara"
-      : "Los "+settings.players+" en su color, cuerpo completo visible";
+      : "Los "+settings.players+" en su color, torso visible a 1.5–2.5 m";
   }
   function onPlayersChanged(n){
     settings.players=n;
@@ -1050,7 +1050,7 @@
         .forEach(function(id){ setTest(id,false); });
       if(CAM.ready){
         camStatus(n===1
-          ? "Modo 1 persona: párate al centro, cuerpo completo. Te sigo solo a ti e ignoro a quien pase detrás."
+          ? "Modo 1 persona: párate al centro, a 1.5–2.5 metros y torso visible. Te sigo solo a ti e ignoro a quien pase detrás."
           : "Párense cada quien en su color, sin taparse: aprendo la posición de los "+n+" solo.","warn");
         drawOverlay();
       }
@@ -1182,7 +1182,7 @@
      rodillas arriba cuentan; el juego arranca en cuanto la cámara ve al
      menos a un jugador trotando. */
   function newCamPlayer(i){
-    return {i:i,present:false,lastSeen:0,centerX:null,base:null,calSamples:[],
+    return {i:i,present:false,lastSeen:0,centerX:null,base:null,calSamples:[],calStart:0,
       energy:0,rawEnergy:0,lane:0,laneFloat:0,ducking:false,duckAmt:0,
       cadence:0,lastStepAt:0,liftArmed:true,liftSide:0,lastSwitchAt:0,
       lastJumpAt:0,steps:0,quality:0,bodyH:0,ankleY:0,
@@ -1339,9 +1339,12 @@
     if(CAM.detectorPromise) return CAM.detectorPromise;
     /* En la página servida manda el modelo local; en el archivo descargado
        (file://) manda el incrustado. En línea solo si falta la carpeta. */
-    var attempts=window.location.protocol!=="file:"
-      ? [["webgl","local"],["webgl","embedded"],["cpu","local"],["cpu","embedded"],["webgl","online"]]
-      : [["webgl","embedded"],["cpu","embedded"],["webgl","online"],["cpu","online"]];
+    /* El modelo va incrustado en este mismo archivo: es la primera vía en
+       cualquier origen. La vía "local" (model.json + shards sueltos) no se
+       intenta porque esos archivos no se publican junto al juego y solo
+       hacía esperar un 404 antes de cargar el detector de verdad. */
+    var attempts=[["webgl","embedded"],["cpu","embedded"],
+                  ["webgl","online"],["cpu","online"]];
     CAM.detectorPromise=ensureDetectorLibs(0).then(function(){
       var lastErr=null;
       function tryNext(i){
@@ -1407,8 +1410,7 @@
     btn.disabled=false; btn.textContent="Reintentar detector";
     setQualityBadge(0,"Cámara sí, detector no");
     camStatus("¡La cámara sí se activó, ya se ven en pantalla! Lo que no cargó fue el "+
-      "detector de cuerpos. Revisen que haya internet (si abrieron solo el archivo, sin "+
-      "su carpeta «assets», el detector se descarga) y toquen «Reintentar detector»: "+
+      "detector de cuerpos. Toquen «Reintentar detector»: "+
       "no necesitan volver a dar permiso de cámara."+errCode(err),"err");
     updateStartEnabled();
   }
@@ -1424,7 +1426,7 @@
      NotAllowedError/SecurityError aunque muse.ai tenga «Cámara: Permitir»,
      porque el permiso del sitio principal no baja hasta el marco, y abrir
      el enlace en otra pestaña muestra el mismo marco. La salida real en
-     computadora es el archivo descargado (con su carpeta «assets»); en el
+     computadora es el archivo descargado (todo va incluido en el archivo); en el
      celular, la app de Muse. Verificado en Chrome con cámara simulada:
      fuera del marco la cámara prende y el detector local queda listo. */
   function isEmbedded(){
@@ -1458,13 +1460,13 @@
     var note=$("camOpenNote");
     if(note) note.textContent="Intentando activar la cámara otra vez… Si Chrome la sigue "+
       "bloqueando aquí adentro, en computadora abran el archivo del juego descargado "+
-      "(con su carpeta «assets») y actívenla ahí; en el celular, desde la app de Muse.";
+      "(todo va incluido en el archivo) y actívenla ahí; en el celular, desde la app de Muse.";
     startCamera();
   }
   function requestCameraStream(){
     var tries=[
-      {audio:false,video:{facingMode:{ideal:"user"},width:{ideal:1280},
-        height:{ideal:720},frameRate:{ideal:30,max:30}}},
+      {audio:false,video:{facingMode:{ideal:"user"},width:{ideal:960},
+        height:{ideal:540},frameRate:{ideal:30,max:30}}},
       {audio:false,video:{facingMode:"user"}},
       {audio:false,video:true}
     ];
@@ -1488,7 +1490,7 @@
       return "Chrome no le pasó la cámara al juego dentro de esta ventana, aunque ya "+
         "esté en «Cámara: Permitir»: ese permiso no llega hasta aquí adentro y no es "+
         "falla de su computadora. En computadora abran el archivo del juego descargado "+
-        "(con su carpeta «assets») y activen la cámara ahí; en el celular, desde la "+
+        "(todo va incluido en el archivo) y activen la cámara ahí; en el celular, desde la "+
         "app de Muse sí funciona."+errCode(err);
     if(name==="NotAllowedError")
       return "El navegador no le dio la cámara al juego. Hagan esto: 1) Arriba en Chrome, "+
@@ -1514,7 +1516,7 @@
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       if(isEmbedded()) showCamHelp(true);
       camStatus("Este navegador no permite usar la cámara en esta ventana. En computadora "+
-        "abran el archivo del juego descargado (con su carpeta «assets») en Chrome y "+
+        "abran el archivo del juego descargado (todo va incluido en el archivo) en Chrome y "+
         "activen la cámara ahí; en el celular, desde la app de Muse sí funciona.","err");
       return;
     }
@@ -1552,12 +1554,17 @@
     camStatus("Cámara apagada. Actívenla cuando quieran jugar con sus cuerpos.");
     updateStartEnabled();
   }
-  var poseLoopOn=false;
+  var poseLoopOn=false, lastPoseSend=0;
   function poseLoop(){
     if(poseLoopOn) return; poseLoopOn=true;
     var video=$("camVideo");
     function send(){
       if(!CAM.ready || !CAM.detector || CAM.busy) return;
+      /* respiro mínimo: en equipos rápidos no saturar el procesador con
+         inferencias pegadas y dejar aire a la escena del juego */
+      var nowMs=performance.now();
+      if(nowMs-lastPoseSend<45) return;
+      lastPoseSend=nowMs;
       if(video.readyState<2 || document.hidden) return;
       CAM.busy=true;
       /* solo se piden los jugadores elegidos + 2 de margen para poder
@@ -1796,7 +1803,7 @@
       P.energy*=0.82;
       if(P.energy<.015) P.energy=0;
       if(P.base && P.lastSeen && now-P.lastSeen>9000){
-        P.base=null; P.calSamples=[]; P.centerX=null;
+        P.base=null; P.calSamples=[]; P.calStart=0; P.centerX=null;
       }
     }
   }
@@ -1836,7 +1843,7 @@
     var lm=cand.kp;
     var gap=P.prevT?now-P.prevT:0;
     if(gap>400){ P.smooth=null; P.filters=null; P.prevPts=null; P.prevHipY=null; P.prevUpper=null; P.prevWrist=null; }
-    var dt=P.prevT?clamp(gap/1000,.008,.1):.033;
+    var dt=P.prevT?clamp(gap/1000,.008,.35):.033;
     if(!P.smooth){ P.smooth={}; P.filters={}; }
     var idx=[0,5,6,7,8,9,10,11,12,13,14,15,16];
     idx.forEach(function(i){
@@ -1923,22 +1930,28 @@
 
     /* posición base: se aprende sola, sin botón ni quedarse tieso */
     if(!P.base){
-      if(motion<.4){
+      /* Base sin quedarse tieso ni esperar 12 cuadros quietos: en equipos
+         donde el detector va a pocos cuadros por segundo eso nunca llegaba
+         y el jugador quedaba sin carril/salto/agachada. Con 6 muestras
+         (o 2.5 s visto, lo primero que pase) la mediana ya es su posición. */
+      if(!P.calStart) P.calStart=now;
+      if(motion<.65 || P.calSamples.length<3){
         P.calSamples.push({t:now,centerX:centerX,hipY:hipY,shoulderY:shoulderY,
           ankleYL:ankleYL,ankleYR:ankleYR,kneeYL:kneeYL,kneeYR:kneeYR,
           bodyH:bodyH,shoulderW:shoulderW});
         if(P.calSamples.length>40) P.calSamples.shift();
-        var span=now-P.calSamples[0].t;
-        if(P.calSamples.length>=12 && span>=500){
+      }
+      var span=P.calSamples.length?now-P.calSamples[0].t:0;
+      if(P.calSamples.length>=3 &&
+         ((P.calSamples.length>=6 && span>=350) || now-P.calStart>=2500)){
           var s=P.calSamples;
           function med(k){ return median(s.map(function(x){ return x[k]; })); }
           P.base={centerX:med("centerX"),hipY:med("hipY"),shoulderY:med("shoulderY"),
             ankleYL:med("ankleYL"),ankleYR:med("ankleYR"),
             kneeYL:med("kneeYL"),kneeYR:med("kneeYR"),
             bodyH:med("bodyH"),shoulderW:med("shoulderW")};
-          P.calSamples=[];
+          P.calSamples=[]; P.calStart=0;
           refreshCatchPoints(P,lm,S,centerX,shoulderY,hipY);
-        }
       }
       P.rawEnergy=clamp((motion-.03)/.4,0,1);
       smoothPlayerEnergy(P,dt);
@@ -2156,7 +2169,7 @@
   }
   function recalibrate(){
     if(!CAM.ready) return;
-    CAM.players.forEach(function(P){ P.base=null; P.calSamples=[]; });
+    CAM.players.forEach(function(P){ P.base=null; P.calSamples=[]; P.calStart=0; });
     camStatus(settings.players===1
       ? "Quédate quieto frente a la cámara unos segundos: aprendo tu posición otra vez."
       : "Quédense quietos cada quien en su color unos segundos: aprendo la posición de todos otra vez.","warn");
@@ -2181,7 +2194,7 @@
   function bodyStateText(){
     var n=settings.players;
     if(!CAM.ready) return "Activen la cámara para jugar";
-    if(CAM.presentCount===0) return "¡Los perdí! Vuelvan a su color, cuerpo completo";
+    if(CAM.presentCount===0) return "¡Los perdí! Vuelvan a su color, torso visible a 1.5–2.5 m";
     var cap=CAM.players[captainIndex()];
     if(settings.game==="run" && cap && performance.now()-cap.lastJumpAt<650)
       return n>1?("¡Salto de "+playerLabel(cap.i)+"!"):"¡Salto detectado!";
@@ -2242,7 +2255,7 @@
   if(cameraFrameBlocked()){
     showCamHelp(false);
     camStatus("En esta ventana de Muse, Chrome no le pasa la cámara al juego. "+
-      "En computadora abran el archivo del juego descargado (con su carpeta «assets») "+
+      "En computadora abran el archivo del juego descargado (todo va incluido en el archivo) "+
       "y activen la cámara ahí; en el celular, desde la app de Muse sí funciona.","warn");
   }else{
     /* Detector incluido en el juego: precargarlo en segundo plano para que
@@ -5658,13 +5671,13 @@
     var trotSince=0, waitStart=Date.now(), hinted=false;
     var iv=setInterval(function(){
       if(mode!=="countdown"){ clearInterval(iv); return; }
-      var anyStrong=presentCamPlayers().some(function(P){ return P.energy>.30; });
+      var anyStrong=presentCamPlayers().some(function(P){ return P.energy>.22; });
       var handsReady=presentCamPlayers().some(function(P){
         return P.handsUp || P.wrists.some(function(w){ return w.score>.10; });
       });
       var readyGo=settings.game!=="run"
         ? (CAM.present && (handsReady || CAM.energy>.05))
-        : (CAM.present && (CAM.energy>.14 || anyStrong));
+        : (CAM.present && (CAM.energy>.07 || anyStrong));
       if(readyGo){
         if(!trotSince) trotSince=Date.now();
       } else trotSince=0;
@@ -5682,15 +5695,14 @@
           tone(i===seq.length-1?880:520,.18,.09,"triangle");
           i++; setTimeout(step,i===seq.length?650:780);
         })();
-      } else if(!hinted && Date.now()-waitStart>25000){
+      } else if(!hinted && Date.now()-waitStart>12000){
         hinted=true;
         $("countSub").textContent=settings.game!=="run"
-          ? "No veo sus manos: revisen que la cámara vea su cuerpo completo, cada quien en su color, con buena luz, y levanten las manos."
-          : "No detecto el trote: revisen que la cámara vea su cuerpo "+
-            "completo, cada quien en su color, con buena luz, y troten con rodillas arriba.";
+          ? "No veo sus manos: pónganse a 1.5–2.5 metros, torso visible, cada quien en su color, luz de frente, y levanten las manos."
+          : "No detecto el trote: pónganse a 1.5–2.5 metros, torso visible, cada quien en su color, luz de frente, y troten en su lugar.";
         speak(settings.game!=="run"
-          ? "No veo sus manos. Revisen que la cámara vea su cuerpo completo y levanten las manos."
-          : "No detecto el trote. Revisen que la cámara vea su cuerpo completo, cada quien en su color.");
+          ? "No veo sus manos. Pónganse a un metro y medio o dos metros, con el torso visible y luz de frente, y levanten las manos."
+          : "No detecto el trote. Pónganse a un metro y medio o dos metros, con el torso visible, cada quien en su color, y troten en su lugar.");
       }
     },120);
   }
